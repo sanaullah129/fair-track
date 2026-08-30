@@ -172,7 +172,7 @@ class TransactionController {
 
             logger.info({ transactionId, userId }, "Transaction updated successfully");
 
-            this._summaryRepository.recomputeSummaryForProfile(userId, transaction.profileId).catch(console.error);
+            await this._summaryRepository.recomputeSummaryForProfile(userId, transaction.profileId).catch(console.error);
             return transaction;
         } catch (error: any) {
             logger.error(
@@ -196,7 +196,7 @@ class TransactionController {
             logger.info({ transactionId: id, userId }, "Transaction deleted successfully");
 
             // Recompute summary asynchronously without affecting response
-            this._summaryRepository.recomputeSummaryForProfile(userId, deletedTransaction.profileId).catch(console.error);
+            await this._summaryRepository.recomputeSummaryForProfile(userId, deletedTransaction.profileId).catch(console.error);
             return deletedTransaction;
         } catch (error: any) {
             logger.error(

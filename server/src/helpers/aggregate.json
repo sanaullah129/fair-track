@@ -1,0 +1,32 @@
+[
+  {
+    "$match": {
+      "profileId": "69edb5fa452868d75ae5f615",
+      "type": { "$in": ["credit", "debit"] },
+      "deletedAt": null
+    }
+  },
+  {
+    "$group": {
+      "_id": null,
+      "creditTotal": {
+        "$sum": { "$cond": [{ "$eq": ["$type", "credit"] }, "$amount", 0] }
+      },
+      "debitTotal": {
+        "$sum": { "$cond": [{ "$eq": ["$type", "debit"] }, "$amount", 0] }
+      },
+      "transactionTotal": { "$sum": "$amount" },
+      "transactionCount": { "$sum": 1 }
+    }
+  },
+  {
+    "$project": {
+      "_id": 0,
+      "creditTotal": 1,
+      "debitTotal": 1,
+      "transactionTotal": 1,
+      "netTotal": { "$subtract": ["$creditTotal", "$debitTotal"] },
+      "transactionCount": 1
+    }
+  }
+]

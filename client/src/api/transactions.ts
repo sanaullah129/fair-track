@@ -22,7 +22,8 @@ export const transactionApi = {
     userId: string,
     profileId: string,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    search?: string
   ): Promise<{
     transactions: TransactionResponse[];
     pagination: { page: number; limit: number; total: number; pages: number };
@@ -32,7 +33,7 @@ export const transactionApi = {
       transactions: TransactionResponse[];
       pagination: { page: number; limit: number; total: number; pages: number };
     }>(`/transaction/user/${userId}/${profileId}`, {
-      params: { page, limit },
+      params: { page, limit, ...(search ? { search } : {}) },
     });
     return {
       transactions: response.transactions || [],
@@ -44,12 +45,13 @@ export const transactionApi = {
     userId: string,
     profileId: string,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    search?: string
   ): Promise<{
     transactions: TransactionResponse[];
     pagination: { page: number; limit: number; total: number; pages: number };
   }> => {
-    return transactionApi.getByUser(userId, profileId, page, limit);
+    return transactionApi.getByUser(userId, profileId, page, limit, search);
   },
 
   getByDateRange: async (

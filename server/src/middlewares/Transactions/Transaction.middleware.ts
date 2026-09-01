@@ -100,6 +100,7 @@ class TransactionMiddleware {
             const { userId, profileId } = req.params;
             const page = Math.max(1, parseInt(req.query.page as string) || 1);
             const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 10));
+            const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
 
             if (!userId || !profileId || Array.isArray(userId) || Array.isArray(profileId)) {
                 logger.warn("User ID or Profile ID not provided");
@@ -111,10 +112,11 @@ class TransactionMiddleware {
                 userId as string, 
                 profileId as string,
                 page,
-                limit
+                limit,
+                search
             );
 
-            logger.info({ userId, profileId, page, limit, total }, "Transactions fetched successfully");
+            logger.info({ userId, profileId, page, limit, search, total }, "Transactions fetched successfully");
             res.status(200).json({
                 message: "Transactions fetched successfully",
                 transactions,

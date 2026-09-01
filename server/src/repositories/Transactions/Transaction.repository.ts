@@ -1,5 +1,8 @@
 import { ITransactionModel, TransactionType } from "../../models/IModels";
 import TransactionModel from "../../models/Transaction.model";
+import CategoryModel from "../../models/Category.model";
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 class TransactionRepository {
     constructor() {}
@@ -13,15 +16,35 @@ class TransactionRepository {
         userId: string, 
         profileId: string,
         page: number = 1,
-        limit: number = 10
+        limit: number = 10,
+        search?: string
     ): Promise<{ transactions: ITransactionModel[]; total: number }> {
         const skip = (page - 1) * limit;
+        const searchTerm = search?.trim();
+        let searchFilter = {};
+        if (searchTerm) {
+            const pattern = escapeRegex(searchTerm);
+            const matchingCategories = await CategoryModel.find({
+                userId,
+                name: { $regex: pattern, $options: "i" },
+                deletedAt: null,
+            }).select("_id").lean();
+
+            searchFilter = {
+                $or: [
+                    { category: { $regex: pattern, $options: "i" } },
+                    { category: { $in: matchingCategories.map((category) => category._id.toString()) } },
+                    { note: { $regex: pattern, $options: "i" } },
+                ],
+            };
+        }
+        const filter = { userId, profileId, deletedAt: null, ...searchFilter };
         const [transactions, total] = await Promise.all([
-            TransactionModel.find({ userId, profileId, deletedAt: null })
+            TransactionModel.find(filter)
                 .sort({ date: -1 })
                 .skip(skip)
                 .limit(limit),
-            TransactionModel.countDocuments({ userId, profileId, deletedAt: null })
+            TransactionModel.countDocuments(filter)
         ]);
         return { transactions, total };
     }

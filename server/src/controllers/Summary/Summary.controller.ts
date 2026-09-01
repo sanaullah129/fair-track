@@ -13,7 +13,7 @@ class SummaryController {
 
   public async getSummaryByProfileId(profileId: string): Promise<ISummaryModel | null> {
     try {
-      await this.summary(profileId);
+      // await this.summary(profileId);
       logger.info({ profileId }, 'Fetching summary via controller');
       const summary = await this._summaryRepository.getSummaryByProfileId(profileId);
       if (!summary) {

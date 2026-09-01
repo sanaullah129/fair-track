@@ -322,6 +322,12 @@ router.get('/user/:userId/type/:type', (req: Request, res: Response) =>
  *           maximum: 100
  *         description: Number of items per page
  *         example: 10
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Search category name or transaction note
  *     responses:
  *       200:
  *         description: Transactions fetched successfully

@@ -27,16 +27,17 @@ import TransactionForm from "./TransactionForm";
 
 interface TransactionListProps {
   profileId?: string;
+  search?: string;
 }
 
-const TransactionList = ({ profileId }: TransactionListProps) => {
+const TransactionList = ({ profileId, search = "" }: TransactionListProps) => {
   const {
     data: transactions = [],
     pagination,
     isLoading,
     error,
     setPage,
-  } = useTransactionsByProfile(profileId);
+  } = useTransactionsByProfile(profileId, 1, search);
   const { deleteTransaction, isLoading: isDeleting } = useDeleteTransaction(profileId);
   const { data: categories = [] } = useCategories();
   const [confirmOpen, setConfirmOpen] = useState(false);

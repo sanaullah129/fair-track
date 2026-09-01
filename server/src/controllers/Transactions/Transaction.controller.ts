@@ -33,11 +33,12 @@ class TransactionController {
         userId: string, 
         profileId: string,
         page: number = 1,
-        limit: number = 10
+        limit: number = 10,
+        search?: string
     ): Promise<{ transactions: ITransactionModel[]; total: number }> {
         try {
-            logger.info({ userId, profileId, page, limit }, "Fetching transactions by user and profile with pagination");
-            const result = await this._transactionRepository.findTransactionsByUserProfile(userId, profileId, page, limit);
+            logger.info({ userId, profileId, page, limit, search }, "Fetching transactions by user and profile with pagination");
+            const result = await this._transactionRepository.findTransactionsByUserProfile(userId, profileId, page, limit, search);
             return result;
         } catch (error: any) {
             logger.error(

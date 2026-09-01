@@ -7,8 +7,10 @@ import {
   Alert,
   Button,
   Stack,
+  TextField,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import SearchIcon from "@mui/icons-material/Search";
 import { useEffect, useState } from "react";
 import { useProfilesByUser } from "../../hooks/useProfiles";
 import Shimmer from "../../components/Shimmer";
@@ -20,6 +22,7 @@ const Transactions = () => {
   const { data: profiles, error, isLoading } = useProfilesByUser(true);
   const [tabValue, setTabValue] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
@@ -132,7 +135,24 @@ const Transactions = () => {
         </Tabs>
       </Box>
 
-      {currentProfile && <TransactionList profileId={currentProfile._id} />}
+      <TextField
+        fullWidth
+        size="small"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search category or note"
+        aria-label="Search transactions by category or note"
+        slotProps={{ input: { startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} /> } }}
+        sx={{ mt: 2 }}
+      />
+
+      {currentProfile && (
+        <TransactionList
+          key={`${currentProfile._id}-${search}`}
+          profileId={currentProfile._id}
+          search={search}
+        />
+      )}
 
       {currentProfile && (
         <TransactionForm

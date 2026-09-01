@@ -12,7 +12,7 @@ interface PaginationState {
   pages: number;
 }
 
-export const useTransactionsByProfile = (profileId?: string, initialPage: number = 1) => {
+export const useTransactionsByProfile = (profileId?: string, initialPage: number = 1, search = "") => {
   const { user } = useAuthStore();
   const [pagination, setPagination] = useState<PaginationState>({
     page: initialPage,
@@ -22,10 +22,10 @@ export const useTransactionsByProfile = (profileId?: string, initialPage: number
   });
 
   const query = useQuery({
-    queryKey: ["transactions", user?.id, profileId, pagination.page, pagination.limit],
+    queryKey: ["transactions", user?.id, profileId, pagination.page, pagination.limit, search],
     queryFn: () =>
       profileId && user?.id
-        ? transactionApi.getByProfile(user.id, profileId, pagination.page, pagination.limit)
+        ? transactionApi.getByProfile(user.id, profileId, pagination.page, pagination.limit, search)
         : Promise.resolve({
             transactions: [],
             pagination: { page: 1, limit: 10, total: 0, pages: 0 },

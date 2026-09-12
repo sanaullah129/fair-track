@@ -8,8 +8,11 @@ import {
   Button,
   Stack,
   TextField,
+  InputAdornment,
+  IconButton,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import ClearIcon from "@mui/icons-material/Clear";
 import SearchIcon from "@mui/icons-material/Search";
 import { useEffect, useState } from "react";
 import { useProfilesByUser } from "../../hooks/useProfiles";
@@ -142,7 +145,23 @@ const Transactions = () => {
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Search category or note"
         aria-label="Search transactions by category or note"
-        slotProps={{ input: { startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} /> } }}
+        slotProps={{
+          input: {
+            startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} />,
+            endAdornment: search ? (
+              <InputAdornment position="end">
+                <IconButton
+                  aria-label="Clear transaction search"
+                  onClick={() => setSearch("")}
+                  edge="end"
+                  size="small"
+                >
+                  <ClearIcon />
+                </IconButton>
+              </InputAdornment>
+            ) : undefined,
+          },
+        }}
         sx={{ mt: 2 }}
       />
 

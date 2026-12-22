@@ -1,0 +1,8 @@
+# GitGuardian / ggshield configuration.
+# Test files use fake credentials for users created in a throwaway in-memory database
+# (see server/src/__tests__/setup/fixtures.ts), so they are excluded from secret scanning.
+version: 2
+secret:
+  ignored_paths:
+    - "**/*.spec.ts"
+    - "server/src/__tests__/**"

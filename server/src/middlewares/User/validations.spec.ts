@@ -1,7 +1,8 @@
 import { validateLoginData, validateSignUpData } from "./validations";
+import { TEST_PASSWORD, TOO_SHORT_TEST_PASSWORD } from "../../__tests__/setup/fixtures";
 
 describe("validateSignUpData", () => {
-    const valid = { username: "alice", email: "alice@example.com", password: "secret1" };
+    const valid = { username: "alice", email: "alice@example.com", password: TEST_PASSWORD };
 
     it("should accept a complete, well-formed sign-up", () => {
         expect(validateSignUpData(valid)).toBe(true);
@@ -17,7 +18,7 @@ describe("validateSignUpData", () => {
         ["username of spaces", { ...valid, username: "      " }],
         ["long username", { ...valid, username: "x".repeat(51) }],
         ["bad email", { ...valid, email: "not-an-email" }],
-        ["short password", { ...valid, password: "12345" }],
+        ["short password", { ...valid, password: TOO_SHORT_TEST_PASSWORD }],
         ["object username (query injection)", { ...valid, username: { $gt: "" } }],
         ["object email", { ...valid, email: { $ne: null } }],
     ])("should reject %s", (_label, data) => {
@@ -31,7 +32,7 @@ describe("validateSignUpData", () => {
 });
 
 describe("validateLoginData", () => {
-    const valid = { usernameOrEmail: "alice", password: "secret1" };
+    const valid = { usernameOrEmail: "alice", password: TEST_PASSWORD };
 
     it("should accept username or email with a password", () => {
         expect(validateLoginData(valid)).toBe(true);

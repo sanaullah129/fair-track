@@ -1,5 +1,6 @@
 import request from "supertest";
 import { auth, closeDatabase, createUser, getApp, resetDatabase } from "../setup/testServer";
+import { TEST_PASSWORD, WRONG_TEST_PASSWORD } from "../setup/fixtures";
 
 describe("Auth API", () => {
     beforeEach(resetDatabase);
@@ -9,7 +10,7 @@ describe("Auth API", () => {
         it("should create a normal user without returning the password", async () => {
             const res = await request(await getApp())
                 .post("/api/user/sign-up")
-                .send({ username: "alice", email: "Alice@Example.com", password: "secret1", type: "admin" })
+                .send({ username: "alice", email: "Alice@Example.com", password: TEST_PASSWORD, type: "admin" })
                 .expect(201);
 
             expect(res.body.user.type).toBe("user");
@@ -25,17 +26,17 @@ describe("Auth API", () => {
 
         it("should return 409 when the email exists in a different case", async () => {
             const api = request(await getApp());
-            await api.post("/api/user/sign-up").send({ username: "alice", email: "alice@example.com", password: "secret1" });
+            await api.post("/api/user/sign-up").send({ username: "alice", email: "alice@example.com", password: TEST_PASSWORD });
             await api
                 .post("/api/user/sign-up")
-                .send({ username: "alice2", email: "ALICE@example.com", password: "secret1" })
+                .send({ username: "alice2", email: "ALICE@example.com", password: TEST_PASSWORD })
                 .expect(409);
         });
 
         it("should return 400 for query-operator objects instead of strings", async () => {
             await request(await getApp())
                 .post("/api/user/sign-up")
-                .send({ username: { $gt: "" }, email: "x@y.com", password: "secret1" })
+                .send({ username: { $gt: "" }, email: "x@y.com", password: TEST_PASSWORD })
                 .expect(400);
         });
     });
@@ -43,11 +44,11 @@ describe("Auth API", () => {
     describe("POST /api/user/login", () => {
         it("should log in with a mixed-case email and set a cookie matching the token lifetime", async () => {
             const api = request(await getApp());
-            await api.post("/api/user/sign-up").send({ username: "carol", email: "carol@example.com", password: "secret1" });
+            await api.post("/api/user/sign-up").send({ username: "carol", email: "carol@example.com", password: TEST_PASSWORD });
 
             const res = await api
                 .post("/api/user/login")
-                .send({ usernameOrEmail: "CAROL@example.com", password: "secret1" })
+                .send({ usernameOrEmail: "CAROL@example.com", password: TEST_PASSWORD })
                 .expect(200);
 
             expect(res.body.token).toEqual(expect.any(String));
@@ -58,8 +59,8 @@ describe("Auth API", () => {
 
         it("should return 401 for a wrong password", async () => {
             const api = request(await getApp());
-            await api.post("/api/user/sign-up").send({ username: "dave", email: "dave@example.com", password: "secret1" });
-            await api.post("/api/user/login").send({ usernameOrEmail: "dave", password: "wrongpass" }).expect(401);
+            await api.post("/api/user/sign-up").send({ username: "dave", email: "dave@example.com", password: TEST_PASSWORD });
+            await api.post("/api/user/login").send({ usernameOrEmail: "dave", password: WRONG_TEST_PASSWORD }).expect(401);
         });
     });
 

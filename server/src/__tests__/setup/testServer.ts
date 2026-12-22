@@ -3,6 +3,7 @@ import request from "supertest";
 import type { Express } from "express";
 import envConfig from "../../configs/envConfig";
 import Server from "../../Server";
+import { TEST_PASSWORD } from "./fixtures";
 
 /**
  * Shared helpers for API (integration) tests: a bootstrapped app against the in-memory
@@ -39,7 +40,7 @@ export interface TestUser {
 /** Signs up and logs in a user; returns their id, bearer token and default profile id. */
 export const createUser = async (username: string): Promise<TestUser> => {
     const api = request(await getApp());
-    const password = "secret123";
+    const password = TEST_PASSWORD;
     await api
         .post("/api/user/sign-up")
         .send({ username, email: `${username}@example.com`, password })

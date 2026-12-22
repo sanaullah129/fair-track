@@ -3,6 +3,7 @@ import logger from "../../configs/loggerConfig";
 import type { IUserModel } from "../../models/IModels";
 import { encryptPassword, comparePasswords, generateToken } from "../../helpers/index";
 import ProfileRepository from "../../repositories/Profiles/Profile.repository";
+import { DEFAULT_PROFILE_NAME } from "../Profiles/Profile.controller";
 
 class UserController {
     private _userRepository: UserRepository;
@@ -47,7 +48,7 @@ class UserController {
             try {
                 const profileRepo = new ProfileRepository();
                 await profileRepo.createProfile({
-                    name: "Self",
+                    name: DEFAULT_PROFILE_NAME,
                     updatedBy: (user as any)._id.toString(),
                     userId: (user as any)._id.toString(),
                     createdBy: (user as any)._id.toString(),
@@ -56,7 +57,8 @@ class UserController {
                 logger.error({ error: (profileErr as any).message }, "Error creating default profile");
             }
 
-            return { ...user, password: "undefined" } as IUserModel;
+            const { password: _password, ...userWithoutPassword } = user as any;
+            return userWithoutPassword as IUserModel;
         } catch (error: any) {
             logger.error(
                 { error: error.message },
@@ -101,11 +103,12 @@ class UserController {
                 "User logged in successfully"
             );
 
-            const userWithoutPassword = user;
-            userWithoutPassword.password = "undefined" as any; // Mask the password before returning
+            const { password: _password, ...userWithoutPassword } = (user as any).toObject
+                ? (user as any).toObject()
+                : user;
 
             return {
-                user: userWithoutPassword,
+                user: userWithoutPassword as IUserModel,
                 token,
             };
         } catch (error: any) {

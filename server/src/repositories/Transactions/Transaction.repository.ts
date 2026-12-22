@@ -1,8 +1,13 @@
 import { ITransactionModel, TransactionType } from "../../models/IModels";
 import TransactionModel from "../../models/Transaction.model";
 import CategoryModel from "../../models/Category.model";
+import { escapeRegex } from "../../helpers/ownership";
+import type { ClientSession } from "mongoose";
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export interface TransactionTotals {
+    credit: number;
+    debit: number;
+}
 
 class TransactionRepository {
     constructor() {}
@@ -18,7 +23,7 @@ class TransactionRepository {
         page: number = 1,
         limit: number = 10,
         search?: string
-    ): Promise<{ transactions: ITransactionModel[]; total: number }> {
+    ): Promise<{ transactions: ITransactionModel[]; total: number; totals: TransactionTotals }> {
         const skip = (page - 1) * limit;
         const searchTerm = search?.trim();
         let searchFilter = {};
@@ -39,14 +44,23 @@ class TransactionRepository {
             };
         }
         const filter = { userId, profileId, deletedAt: null, ...searchFilter };
-        const [transactions, total] = await Promise.all([
+        const [transactions, total, sums] = await Promise.all([
             TransactionModel.find(filter)
-                .sort({ date: -1 })
+                .sort({ date: -1, _id: -1 })
                 .skip(skip)
                 .limit(limit),
-            TransactionModel.countDocuments(filter)
+            TransactionModel.countDocuments(filter),
+            // Credit/debit sums over every matching transaction, not just this page.
+            TransactionModel.aggregate<{ _id: string; sum: number }>([
+                { $match: filter },
+                { $group: { _id: "$type", sum: { $sum: "$amount" } } },
+            ]),
         ]);
-        return { transactions, total };
+        const totals: TransactionTotals = {
+            credit: sums.find((row) => row._id === TransactionType.CREDIT)?.sum ?? 0,
+            debit: sums.find((row) => row._id === TransactionType.DEBIT)?.sum ?? 0,
+        };
+        return { transactions, total, totals };
     }
 
     public async findTransactionsByUserAndCategory(
@@ -55,7 +69,7 @@ class TransactionRepository {
     ): Promise<ITransactionModel[]> {
         const transactions = await TransactionModel.find({
             userId,
-            categoryId,
+            category: categoryId,
             deletedAt: null,
         }).sort({ date: -1 });
         return transactions;
@@ -123,7 +137,7 @@ class TransactionRepository {
         const updatedTransaction = await TransactionModel.findOneAndUpdate(
             { _id: transactionId, userId, deletedAt: null },
             allowedUpdateFields,
-            { new: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         return updatedTransaction;
@@ -136,7 +150,7 @@ class TransactionRepository {
                 deletedAt: new Date(),
                 deletedBy: userId,
             },
-            { new: true }
+            { returnDocument: 'after' }
         );
         return deletedTransaction;
     }
@@ -144,11 +158,13 @@ class TransactionRepository {
     public async updateTransactionProfile(
         oldProfileId: string,
         newProfileId: string,
-        userId: string
+        userId: string,
+        session?: ClientSession
     ): Promise<{ modifiedCount: number }> {
         const result = await TransactionModel.updateMany(
             { profileId: oldProfileId, userId, deletedAt: null },
-            { profileId: newProfileId }
+            { profileId: newProfileId },
+            { session }
         );
         return { modifiedCount: result.modifiedCount };
     }

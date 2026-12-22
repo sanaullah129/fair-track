@@ -3,6 +3,7 @@ import { ITransactionModel } from "../../models/IModels";
 import TransactionController from "../../controllers/Transactions/Transaction.controller";
 import logger from "../../configs/loggerConfig";
 import { validateCreateTransactionData, validateUpdateTransactionData } from "./validations";
+import { ensureSameUser, isOwnedBy, requireObjectIdParam, requireUserId } from "../../helpers/ownership";
 
 class TransactionMiddleware {
     private transactionController = new TransactionController();
@@ -13,19 +14,21 @@ class TransactionMiddleware {
     ): Promise<void> => {
         try {
             logger.info("Create transaction request received");
-            const { amount, type, userId, category, profileId, note, date } = req.body as any;
-            const userId_from_token = req.user?.userId;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
+            const { amount, type, category, profileId, note, date } = (req.body || {}) as any;
 
+            // userId always comes from the token; a body userId is ignored.
             const transactionData = {
                 amount,
                 type,
                 userId,
-                category,
+                category: typeof category === "string" ? category.trim() : category,
                 profileId,
                 note,
                 date: date ? new Date(date) : undefined,
-                createdBy: userId_from_token!,
-                updatedBy: userId_from_token!,
+                createdBy: userId,
+                updatedBy: userId,
             } as Partial<ITransactionModel>;
 
             if (!validateCreateTransactionData(transactionData)) {
@@ -35,6 +38,10 @@ class TransactionMiddleware {
             }
 
             const newTransaction = await this.transactionController.createTransaction(transactionData);
+            if (!newTransaction) {
+                res.status(404).json({ message: "Profile not found" });
+                return;
+            }
 
             logger.info({ transactionId: (newTransaction as any)._id }, "Transaction created successfully");
             res.status(201).json({
@@ -59,16 +66,13 @@ class TransactionMiddleware {
     ): Promise<void> {
         try {
             logger.info("Get transaction request received");
-            const { id } = req.params;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
+            const id = requireObjectIdParam(res, req.params.id, "transaction ID");
+            if (!id) return;
 
-            if (!id || Array.isArray(id)) {
-                logger.warn("Transaction ID not provided");
-                res.status(400).json({ message: "Transaction ID is required" });
-                return;
-            }
-
-            const transaction = await this.transactionController.getTransaction(id as string);
-            if (!transaction) {
+            const transaction = await this.transactionController.getTransaction(id);
+            if (!isOwnedBy(transaction, userId)) {
                 logger.warn({ transactionId: id }, "Transaction not found");
                 res.status(404).json({ message: "Transaction not found" });
                 return;
@@ -102,13 +106,14 @@ class TransactionMiddleware {
             const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 10));
             const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
 
-            if (!userId || !profileId || Array.isArray(userId) || Array.isArray(profileId)) {
-                logger.warn("User ID or Profile ID not provided");
-                res.status(400).json({ message: "User ID and Profile ID are required" });
+            if (!ensureSameUser(req, res, userId)) return;
+            if (!profileId || Array.isArray(profileId)) {
+                logger.warn("Profile ID not provided");
+                res.status(400).json({ message: "Profile ID is required" });
                 return;
             }
 
-            const { transactions, total } = await this.transactionController.getTransactionsByUserProfile(
+            const { transactions, total, totals } = await this.transactionController.getTransactionsByUserProfile(
                 userId as string, 
                 profileId as string,
                 page,
@@ -120,6 +125,8 @@ class TransactionMiddleware {
             res.status(200).json({
                 message: "Transactions fetched successfully",
                 transactions,
+                // Sums across all pages (respecting the search filter).
+                totals,
                 pagination: {
                     page,
                     limit,
@@ -147,9 +154,10 @@ class TransactionMiddleware {
             logger.info("Get transactions by user and category request received");
             const { userId, categoryId } = req.params;
 
-            if (!userId || !categoryId || Array.isArray(userId) || Array.isArray(categoryId)) {
-                logger.warn("User ID or Category ID not provided");
-                res.status(400).json({ message: "User ID and Category ID are required" });
+            if (!ensureSameUser(req, res, userId)) return;
+            if (!categoryId || Array.isArray(categoryId)) {
+                logger.warn("Category ID not provided");
+                res.status(400).json({ message: "Category ID is required" });
                 return;
             }
 
@@ -180,9 +188,10 @@ class TransactionMiddleware {
             logger.info("Get transactions by user and type request received");
             const { userId, type } = req.params;
 
-            if (!userId || !type || Array.isArray(userId) || Array.isArray(type)) {
-                logger.warn("User ID or Type not provided");
-                res.status(400).json({ message: "User ID and Type are required" });
+            if (!ensureSameUser(req, res, userId)) return;
+            if (!type || Array.isArray(type)) {
+                logger.warn("Type not provided");
+                res.status(400).json({ message: "Type is required" });
                 return;
             }
 
@@ -211,11 +220,16 @@ class TransactionMiddleware {
     ): Promise<void> {
         try {
             logger.info("Get transactions by user and date range request received");
-            const { userId, startDate, endDate } = req.query;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
+            const { startDate, endDate } = req.query;
 
-            if (!userId || !startDate || !endDate) {
-                logger.warn("User ID, startDate or endDate not provided");
-                res.status(400).json({ message: "User ID, startDate and endDate are required" });
+            // userId in the query is optional (kept for existing clients) but must be the caller.
+            if (req.query.userId !== undefined && !ensureSameUser(req, res, req.query.userId)) return;
+
+            if (typeof startDate !== "string" || typeof endDate !== "string") {
+                logger.warn("startDate or endDate not provided");
+                res.status(400).json({ message: "startDate and endDate are required" });
                 return;
             }
 
@@ -229,7 +243,7 @@ class TransactionMiddleware {
             }
 
             const transactions = await this.transactionController.getTransactionsByUserAndDateRange(
-                userId as string,
+                userId,
                 start,
                 end
             );
@@ -259,13 +273,9 @@ class TransactionMiddleware {
             logger.info("Update transaction request received");
             const { transactionId } = req.params;
             const userId = req.user?.userId;
-            const { amount, type, note, date, category } = req.body as Partial<ITransactionModel>;
+            const { amount, type, note, date, category } = (req.body || {}) as Partial<ITransactionModel>;
 
-            if (!transactionId || Array.isArray(transactionId)) {
-                logger.warn("Transaction ID not provided");
-                res.status(400).json({ message: "Transaction ID is required" });
-                return;
-            }
+            if (!requireObjectIdParam(res, transactionId, "transaction ID")) return;
 
             if (!userId) {
                 logger.warn({ transactionId }, "Unauthorized update transaction attempt");
@@ -326,11 +336,7 @@ class TransactionMiddleware {
             const { id: transactionId } = req.params;
             const deletedBy = req.user?.userId;
 
-            if (!transactionId || Array.isArray(transactionId)) {
-                logger.warn("Transaction ID not provided");
-                res.status(400).json({ message: "Transaction ID is required" });
-                return;
-            }
+            if (!requireObjectIdParam(res, transactionId, "transaction ID")) return;
 
             if (!deletedBy) {
                 logger.warn({ transactionId }, "Unauthorized delete transaction attempt");

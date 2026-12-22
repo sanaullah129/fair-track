@@ -1,20 +1,27 @@
-import { IUserModel } from "../../models/IModels";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const validateSignUpData = (data: Partial<IUserModel>): boolean => {
-    if (!data.username || !data.email || !data.password) {
+const validateSignUpData = (data: any): boolean => {
+    if (!data || typeof data !== "object") {
         return false;
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(data.email)) {
+    const { username, email, password } = data;
+
+    // Reject non-strings outright: objects like { "$gt": "" } would otherwise reach Mongo queries.
+    if (typeof username !== "string" || typeof email !== "string" || typeof password !== "string") {
         return false;
     }
 
-    if (data.password.length < 6) {
+    if (!EMAIL_REGEX.test(email.trim())) {
         return false;
     }
 
-    if (data.username.length < 3) {
+    if (password.length < 6) {
+        return false;
+    }
+
+    const trimmedUsername = username.trim();
+    if (trimmedUsername.length < 3 || trimmedUsername.length > 50) {
         return false;
     }
 
@@ -22,7 +29,7 @@ const validateSignUpData = (data: Partial<IUserModel>): boolean => {
 };
 
 const validateLoginData = (data: any): boolean => {
-    if (!data.usernameOrEmail || !data.password) {
+    if (!data || typeof data !== "object") {
         return false;
     }
 

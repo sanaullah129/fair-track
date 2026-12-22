@@ -1,7 +1,6 @@
-import bcrypt from "bcryptjs";
 import { IUserModel } from "../../models/IModels";
 import UserModel from "../../models/User.model";
-import envConfig from "../../configs/envConfig";
+import { encryptPassword } from "../../helpers/encryptions";
 
 class UserRepository {
     constructor() {}
@@ -20,7 +19,8 @@ class UserRepository {
         usernameOrEmail: string
     ): Promise<(IUserModel & { password: string }) | null> {
         const user = await UserModel.findOne({
-            $or: [{ username: usernameOrEmail }, { email: usernameOrEmail }],
+            // Emails are stored lowercased by the schema.
+            $or: [{ username: usernameOrEmail }, { email: usernameOrEmail.toLowerCase() }],
         }).select('+password');
         return user;
     }
@@ -28,10 +28,7 @@ class UserRepository {
     public async createUser(
         userData: Partial<IUserModel>
     ): Promise<IUserModel> {
-        const hashedPassword = await bcrypt.hash(
-            userData.password!,
-            envConfig.bcryptRounds
-        );
+        const hashedPassword = await encryptPassword(userData.password!);
         const newUser = new UserModel({
             ...userData,
             password: hashedPassword,

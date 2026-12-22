@@ -2,7 +2,10 @@ import ProfileRepository from "../../repositories/Profiles/Profile.repository";
 import TransactionRepository from "../../repositories/Transactions/Transaction.repository";
 import SummaryRepository from "../../repositories/Summary/Summary.repository";
 import logger from "../../configs/loggerConfig";
+import { runInTransaction } from "../../helpers/dbTransaction";
 import type { IProfileModel } from "../../models/IModels";
+
+export const DEFAULT_PROFILE_NAME = "Self";
 
 class ProfileController {
     private _profileRepository: ProfileRepository;
@@ -90,30 +93,33 @@ class ProfileController {
             }
 
             // Prevent deletion of "Self" profile
-            if (profile.name === "Self") {
+            if (profile.name === DEFAULT_PROFILE_NAME) {
                 logger.warn({ profileId: id, userId }, "Cannot delete Self profile");
                 throw new Error("Cannot delete the default 'Self' profile");
             }
 
             // Get the "Self" profile to move transactions to
-            const selfProfile = await this._profileRepository.findProfileByUserAndName(userId, "Self");
+            const selfProfile = await this._profileRepository.findProfileByUserAndName(userId, DEFAULT_PROFILE_NAME);
             if (!selfProfile) {
                 logger.error({ userId }, "Self profile not found for user");
                 throw new Error("Default profile not found");
             }
 
-            // Move all transactions from this profile to the Self profile
-            await this._transactionRepository.updateTransactionProfile(id, (selfProfile as any)._id.toString(), userId);
+            const selfProfileId = (selfProfile as any)._id.toString();
 
-            // Migrate summary values from deleted profile to Self profile
-            await this._summaryRepository.migrateSummaryOnProfileDelete(
-                id,
-                (selfProfile as any)._id.toString(),
-                userId
-            );
+            // All four steps commit together when the database supports transactions. Without
+            // them each step is still safe to repeat, so retrying a failed delete completes it.
+            const deletedProfile = await runInTransaction(async (session) => {
+                // Move all transactions from this profile to the Self profile
+                await this._transactionRepository.updateTransactionProfile(id, selfProfileId, userId, session);
 
-            // Soft delete the profile
-            const deletedProfile = await this._profileRepository.deleteProfile(id, userId);
+                // Rebuild the Self summary from its (now larger) transaction set rather than
+                // adding the old summary's numbers, so any earlier drift is corrected too.
+                await this._summaryRepository.recomputeSummaryForProfile(userId, selfProfileId, session);
+                await this._summaryRepository.softDeleteSummary(id, userId, session);
+
+                return this._profileRepository.deleteProfile(id, userId, session);
+            });
             logger.info({ profileId: id }, "Profile deleted successfully");
             return deletedProfile;
         } catch (error: any) {

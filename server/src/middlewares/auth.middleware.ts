@@ -16,7 +16,7 @@ export const authMiddleware = (
     next: NextFunction
 ): void => {
     try {
-        // Read token from cookies instead of Authorization header
+        // Web client sends the token as an HTTP-only cookie; the mobile app sends "Authorization: Bearer <token>"
         const token = req.cookies.token || req.headers["authorization"]?.split(" ")[1];
 
         if (!token) {

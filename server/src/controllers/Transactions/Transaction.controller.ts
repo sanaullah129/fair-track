@@ -1,15 +1,30 @@
-import TransactionRepository from "../../repositories/Transactions/Transaction.repository";
+import TransactionRepository, { type TransactionTotals } from "../../repositories/Transactions/Transaction.repository";
 import ProfileRepository from "../../repositories/Profiles/Profile.repository";
 import SummaryRepository from "../../repositories/Summary/Summary.repository";
 import logger from "../../configs/loggerConfig";
+import { isValidObjectId } from "mongoose";
 import type { ITransactionModel, TransactionType } from "../../models/IModels";
 
 class TransactionController {
     private _transactionRepository: TransactionRepository;
     private _summaryRepository: SummaryRepository;
+    private _profileRepository: ProfileRepository;
     constructor() {
         this._transactionRepository = new TransactionRepository();
         this._summaryRepository = new SummaryRepository();
+        this._profileRepository = new ProfileRepository();
+    }
+
+    /**
+     * Summary totals are a cache; failing to refresh them must not fail the write that already
+     * succeeded. The next write to the profile recomputes them from scratch anyway.
+     */
+    private async refreshSummary(userId: string, profileId: string): Promise<void> {
+        try {
+            await this._summaryRepository.recomputeSummaryForProfile(userId, profileId);
+        } catch (error: any) {
+            logger.error({ userId, profileId, error: error.message }, "Failed to refresh summary");
+        }
     }
 
     public async getTransaction(id: string): Promise<ITransactionModel | null> {
@@ -35,7 +50,7 @@ class TransactionController {
         page: number = 1,
         limit: number = 10,
         search?: string
-    ): Promise<{ transactions: ITransactionModel[]; total: number }> {
+    ): Promise<{ transactions: ITransactionModel[]; total: number; totals: TransactionTotals }> {
         try {
             logger.info({ userId, profileId, page, limit, search }, "Fetching transactions by user and profile with pagination");
             const result = await this._transactionRepository.findTransactionsByUserProfile(userId, profileId, page, limit, search);
@@ -116,7 +131,7 @@ class TransactionController {
 
     public async createTransaction(
         transactionData: Partial<ITransactionModel>
-    ): Promise<ITransactionModel> {
+    ): Promise<ITransactionModel | null> {
         try {
             logger.info({ userId: transactionData.userId }, "Creating new transaction");
 
@@ -124,13 +139,14 @@ class TransactionController {
             if (!transactionData.profileId || !transactionData.userId) {
                 throw new Error("profileId and userId are required");
             }
-            const profileRepo = new ProfileRepository();
-            const profile = await profileRepo.findProfileById(transactionData.profileId);
-            if (!profile) {
-                throw new Error("Profile not found");
+            // Not found and not yours are both reported as null (404) so ids cannot be probed.
+            if (!isValidObjectId(transactionData.profileId)) {
+                return null;
             }
-            if (profile.userId.toString() !== transactionData.userId.toString()) {
-                throw new Error("Profile does not belong to the user");
+            const profile = await this._profileRepository.findProfileById(transactionData.profileId);
+            if (!profile || profile.userId.toString() !== transactionData.userId.toString()) {
+                logger.warn({ profileId: transactionData.profileId }, "Profile not found for transaction");
+                return null;
             }
 
             const transaction = await this._transactionRepository.createTransaction(transactionData);
@@ -139,8 +155,8 @@ class TransactionController {
                 "Transaction created successfully"
             );
 
-            // Update summary asynchronously without await
-            this._summaryRepository.updateSummaryOnTransactionCreate(transaction);
+            // Await so a summary fetched right after this response already includes the transaction.
+            await this.refreshSummary(transactionData.userId, transactionData.profileId);
 
             return transaction;
         } catch (error: any) {
@@ -173,7 +189,7 @@ class TransactionController {
 
             logger.info({ transactionId, userId }, "Transaction updated successfully");
 
-            await this._summaryRepository.recomputeSummaryForProfile(userId, transaction.profileId).catch(console.error);
+            await this.refreshSummary(userId, transaction.profileId);
             return transaction;
         } catch (error: any) {
             logger.error(
@@ -196,8 +212,7 @@ class TransactionController {
 
             logger.info({ transactionId: id, userId }, "Transaction deleted successfully");
 
-            // Recompute summary asynchronously without affecting response
-            await this._summaryRepository.recomputeSummaryForProfile(userId, deletedTransaction.profileId).catch(console.error);
+            await this.refreshSummary(userId, deletedTransaction.profileId);
             return deletedTransaction;
         } catch (error: any) {
             logger.error(

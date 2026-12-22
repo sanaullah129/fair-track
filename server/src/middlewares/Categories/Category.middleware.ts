@@ -3,9 +3,42 @@ import { ICategoryModel } from "../../models/IModels";
 import CategoryController from "../../controllers/Categories/Category.controller";
 import logger from "../../configs/loggerConfig";
 import { validateCreateCategoryData, validateUpdateCategoryData } from "./validations";
+import {
+    ensureSameUser,
+    isDuplicateKeyError,
+    isOwnedBy,
+    requireObjectIdParam,
+    requireUserId,
+} from "../../helpers/ownership";
 
 class CategoryMiddleware {
     private categoryController = new CategoryController();
+
+    private sendError(res: Response, error: any, context: string): void {
+        if (isDuplicateKeyError(error)) {
+            res.status(409).json({ message: "Category already exists" });
+            return;
+        }
+        logger.error({ error: error.message }, `Error in ${context} middleware`);
+        res.status(500).json({
+            message: "Internal server error",
+            error: error.message,
+        });
+    }
+
+    /** Loads a category by id param and checks it belongs to the caller; sends 400/404 otherwise. */
+    private async loadOwnedCategory(req: Request, res: Response, userId: string): Promise<ICategoryModel | null> {
+        const id = requireObjectIdParam(res, req.params.id, "category ID");
+        if (!id) return null;
+
+        const category = await this.categoryController.getCategory(id);
+        if (!isOwnedBy(category, userId)) {
+            logger.warn({ categoryId: id, userId }, "Category not found");
+            res.status(404).json({ message: "Category not found" });
+            return null;
+        }
+        return category;
+    }
 
     public async createCategory(
         req: Request,
@@ -13,34 +46,32 @@ class CategoryMiddleware {
     ): Promise<void> {
         try {
             logger.info("Create category request received");
-            const { name, description, userId } = req.body as Partial<ICategoryModel>;
-            const userId_from_token = req.user?.userId;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
 
             if (!validateCreateCategoryData(req.body)) {
-                logger.warn({ name, userId }, "Invalid category data");
+                logger.warn({ userId }, "Invalid category data");
                 res.status(400).json({ message: "Invalid category data" });
                 return;
             }
 
-            const existingCategory = await this.categoryController.getCategoryByUserAndName(
-                userId!,
-                name!
-            );
+            const name = (req.body.name as string).trim();
+            const description = typeof req.body.description === "string" ? req.body.description.trim() : undefined;
+
+            const existingCategory = await this.categoryController.getCategoryByUserAndName(userId, name);
             if (existingCategory) {
-                logger.warn(
-                    { name, userId },
-                    "Category already exists for this user"
-                );
+                logger.warn({ name, userId }, "Category already exists for this user");
                 res.status(409).json({ message: "Category already exists" });
                 return;
             }
 
+            // userId always comes from the token, never from the body.
             const newCategory = await this.categoryController.createCategory({
-                name: name?.trim(),
-                description: description?.trim(),
+                name,
+                description,
                 userId,
-                createdBy: userId_from_token!,
-                updatedBy: userId_from_token!,
+                createdBy: userId,
+                updatedBy: userId,
             });
 
             logger.info({ categoryId: (newCategory as any)._id }, "Category created successfully");
@@ -49,14 +80,7 @@ class CategoryMiddleware {
                 category: newCategory,
             });
         } catch (error: any) {
-            logger.error(
-                { error: error.message },
-                "Error in create category middleware"
-            );
-            res.status(500).json({
-                message: "Internal server error",
-                error: error.message,
-            });
+            this.sendError(res, error, "create category");
         }
     }
 
@@ -66,35 +90,18 @@ class CategoryMiddleware {
     ): Promise<void> {
         try {
             logger.info("Get category request received");
-            const { id } = req.params;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
 
-            if (!id || Array.isArray(id)) {
-                logger.warn("Category ID not provided");
-                res.status(400).json({ message: "Category ID is required" });
-                return;
-            }
+            const category = await this.loadOwnedCategory(req, res, userId);
+            if (!category) return;
 
-            const category = await this.categoryController.getCategory(id as string);
-            if (!category) {
-                logger.warn({ categoryId: id }, "Category not found");
-                res.status(404).json({ message: "Category not found" });
-                return;
-            }
-
-            logger.info({ categoryId: id }, "Category fetched successfully");
             res.status(200).json({
                 message: "Category fetched successfully",
                 category,
             });
         } catch (error: any) {
-            logger.error(
-                { error: error.message },
-                "Error in get category middleware"
-            );
-            res.status(500).json({
-                message: "Internal server error",
-                error: error.message,
-            });
+            this.sendError(res, error, "get category");
         }
     }
 
@@ -105,12 +112,7 @@ class CategoryMiddleware {
         try {
             logger.info("Get categories by user request received");
             const { userId } = req.params;
-
-            if (!userId || Array.isArray(userId)) {
-                logger.warn("User ID not provided");
-                res.status(400).json({ message: "User ID is required" });
-                return;
-            }
+            if (!ensureSameUser(req, res, userId)) return;
 
             const categories = await this.categoryController.getCategoriesByUser(userId as string);
 
@@ -120,14 +122,7 @@ class CategoryMiddleware {
                 categories,
             });
         } catch (error: any) {
-            logger.error(
-                { error: error.message },
-                "Error in get categories middleware"
-            );
-            res.status(500).json({
-                message: "Internal server error",
-                error: error.message,
-            });
+            this.sendError(res, error, "get categories");
         }
     }
 
@@ -137,34 +132,35 @@ class CategoryMiddleware {
     ): Promise<void> {
         try {
             logger.info("Update category request received");
-            const { id } = req.params;
-            const { name, description } = req.body as Partial<ICategoryModel>;
-
-            if (!id || Array.isArray(id)) {
-                logger.warn("Category ID not provided");
-                res.status(400).json({ message: "Category ID is required" });
-                return;
-            }
+            const userId = requireUserId(req, res);
+            if (!userId) return;
 
             if (!validateUpdateCategoryData(req.body)) {
-                logger.warn({ categoryId: id }, "Invalid update data");
+                logger.warn({ categoryId: req.params.id }, "Invalid update data");
                 res.status(400).json({ message: "Invalid category data" });
                 return;
             }
 
-            const existingCategory = await this.categoryController.getCategory(id as string);
-            if (!existingCategory) {
-                logger.warn({ categoryId: id }, "Category not found");
-                res.status(404).json({ message: "Category not found" });
-                return;
+            const existingCategory = await this.loadOwnedCategory(req, res, userId);
+            if (!existingCategory) return;
+            const id = String((existingCategory as any)._id);
+
+            const { name, description } = req.body as Partial<ICategoryModel>;
+            const updatedData: Partial<ICategoryModel> = { updatedBy: userId };
+
+            if (name !== undefined) {
+                const trimmedName = name.trim();
+                const clash = await this.categoryController.getCategoryByUserAndName(userId, trimmedName);
+                if (clash && String((clash as any)._id) !== id) {
+                    res.status(409).json({ message: "Category already exists" });
+                    return;
+                }
+                updatedData.name = trimmedName;
             }
+            // An empty string clears the description.
+            if (typeof description === "string") updatedData.description = description.trim();
 
-            const updatedData: Partial<ICategoryModel> = {};
-            if (name) updatedData.name = name.trim();
-            if (description) updatedData.description = description.trim();
-            updatedData.updatedBy = req.user?.userId!;
-
-            const updatedCategory = await this.categoryController.updateCategory(id as string, updatedData);
+            const updatedCategory = await this.categoryController.updateCategory(id, updatedData);
 
             logger.info({ categoryId: id }, "Category updated successfully");
             res.status(200).json({
@@ -172,14 +168,7 @@ class CategoryMiddleware {
                 category: updatedCategory,
             });
         } catch (error: any) {
-            logger.error(
-                { error: error.message },
-                "Error in update category middleware"
-            );
-            res.status(500).json({
-                message: "Internal server error",
-                error: error.message,
-            });
+            this.sendError(res, error, "update category");
         }
     }
 
@@ -189,37 +178,21 @@ class CategoryMiddleware {
     ): Promise<void> {
         try {
             logger.info("Delete category request received");
-            const { id } = req.params;
-            const deletedBy = req.user?.userId;
+            const userId = requireUserId(req, res);
+            if (!userId) return;
 
-            if (!id || Array.isArray(id)) {
-                logger.warn("Category ID not provided");
-                res.status(400).json({ message: "Category ID is required" });
-                return;
-            }
+            const existingCategory = await this.loadOwnedCategory(req, res, userId);
+            if (!existingCategory) return;
+            const id = String((existingCategory as any)._id);
 
-            const existingCategory = await this.categoryController.getCategory(id as string);
-            if (!existingCategory) {
-                logger.warn({ categoryId: id }, "Category not found");
-                res.status(404).json({ message: "Category not found" });
-                return;
-            }
-
-            await this.categoryController.deleteCategory(id as string, deletedBy!);
+            await this.categoryController.deleteCategory(id, userId);
 
             logger.info({ categoryId: id }, "Category deleted successfully");
             res.status(200).json({
                 message: "Category deleted successfully",
             });
         } catch (error: any) {
-            logger.error(
-                { error: error.message },
-                "Error in delete category middleware"
-            );
-            res.status(500).json({
-                message: "Internal server error",
-                error: error.message,
-            });
+            this.sendError(res, error, "delete category");
         }
     }
 }

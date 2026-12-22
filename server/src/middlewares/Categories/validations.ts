@@ -1,51 +1,26 @@
-import { ICategoryModel } from "../../models/IModels";
+const validateName = (name: unknown): boolean =>
+    typeof name === "string" && name.trim().length >= 2 && name.trim().length <= 100;
 
-const validateCreateCategoryData = (data: Partial<ICategoryModel>): boolean => {
-    if (!data.name || !data.userId) {
+const validateDescription = (description: unknown): boolean =>
+    description === undefined ||
+    description === null ||
+    (typeof description === "string" && description.length <= 500);
+
+const validateCreateCategoryData = (data: any): boolean => {
+    if (!data || typeof data !== "object") {
         return false;
     }
-
-    if (typeof data.name !== "string" || data.name.trim().length < 2) {
-        return false;
-    }
-
-    if (data.name.length > 100) {
-        return false;
-    }
-
-    if (data.description && typeof data.description !== "string") {
-        return false;
-    }
-
-    if (data.description && data.description.length > 500) {
-        return false;
-    }
-
-    return true;
+    return validateName(data.name) && validateDescription(data.description);
 };
 
-const validateUpdateCategoryData = (data: Partial<ICategoryModel>): boolean => {
-    if (data.name) {
-        if (typeof data.name !== "string" || data.name.trim().length < 2) {
-            return false;
-        }
-
-        if (data.name.length > 100) {
-            return false;
-        }
+const validateUpdateCategoryData = (data: any): boolean => {
+    if (!data || typeof data !== "object") {
+        return false;
     }
-
-    if (data.description) {
-        if (typeof data.description !== "string") {
-            return false;
-        }
-
-        if (data.description.length > 500) {
-            return false;
-        }
+    if (data.name !== undefined && !validateName(data.name)) {
+        return false;
     }
-
-    return true;
+    return validateDescription(data.description);
 };
 
 export { validateCreateCategoryData, validateUpdateCategoryData };

@@ -139,4 +139,6 @@ router.post('/sign-up', userMiddleware.signUp);
  */
 router.post('/login', userMiddleware.login);
 
+router.post('/logout', userMiddleware.logout);
+
 export default router;

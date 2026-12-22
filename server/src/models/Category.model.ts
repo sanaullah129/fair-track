@@ -32,7 +32,25 @@ const CategorySchema = new mongoose.Schema<ICategoryModel>(
 
 // Indexes for better query performance
 CategorySchema.index({ userId: 1 });
-CategorySchema.index({ name: 1, userId: 1 }, { unique: true });
+
+/**
+ * One active category per name per user, ignoring case ("Food" and "food" clash).
+ * - collation strength 2 = case-insensitive comparison.
+ * - partialFilterExpression: soft-deleted rows (deletedAt set) are not indexed, so a
+ *   deleted name can be used again.
+ * The old index (`name_1_userId_1`, case-sensitive, covered deleted rows) is dropped by
+ * `pnpm migrate:category-index`; see scripts/migrate-category-index.ts.
+ */
+export const CATEGORY_NAME_INDEX = "uniq_active_category_name_per_user";
+CategorySchema.index(
+  { userId: 1, name: 1 },
+  {
+    name: CATEGORY_NAME_INDEX,
+    unique: true,
+    collation: { locale: "en", strength: 2 },
+    partialFilterExpression: { deletedAt: { $type: "null" } },
+  }
+);
 
 const CategoryModel: Model<ICategoryModel> = mongoose.model<ICategoryModel>(
   "Category",

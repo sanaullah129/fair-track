@@ -17,15 +17,13 @@ export const auditMiddleware = (
 
     // For create requests, set createdBy and updatedBy and ensure userId matches authenticated user
     if (req.method === "POST") {
-      // Do not overwrite if client explicitly set these, but prefer server-set values
+      // Server-set values always win over anything the client sent.
       req.body = req.body || {};
       req.body.createdBy = userId;
       req.body.updatedBy = userId;
 
-      // If the resource accepts a userId, ensure it's the authenticated user
-      if (!req.body.userId) {
-        req.body.userId = userId;
-      }
+      // Resources are always owned by the authenticated user, never by a client-chosen id.
+      req.body.userId = userId;
     }
 
     // For update requests, set updatedBy

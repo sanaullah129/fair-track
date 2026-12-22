@@ -1,80 +1,36 @@
 import { ITransactionModel, TransactionType } from "../../models/IModels";
 
+const isNonEmptyString = (value: unknown): value is string =>
+    typeof value === "string" && value.trim().length > 0;
+
+const isValidAmount = (value: unknown): boolean =>
+    typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const isValidDate = (value: unknown): boolean =>
+    value instanceof Date && !isNaN(value.getTime());
+
+const isValidNote = (value: unknown): boolean =>
+    value === undefined || value === null || (typeof value === "string" && value.length <= 500);
+
 const validateCreateTransactionData = (data: Partial<ITransactionModel>): boolean => {
-    if (!data.amount || !data.type || !data.userId || !data.category || !data.profileId) {
-        return false;
-    }
-
-    if (typeof data.amount !== "number" || data.amount <= 0) {
-        return false;
-    }
-
-    if (!Object.values(TransactionType).includes(data.type as TransactionType)) {
-        return false;
-    }
-
-    if (typeof data.userId !== "string" || data.userId.trim().length === 0) {
-        return false;
-    }
-
-    if (typeof data.category !== "string" || data.category.trim().length === 0) {
-        return false;
-    }
-
-    if (typeof data.profileId !== "string" || data.profileId.trim().length === 0) {
-        return false;
-    }
-
-    if (data.note && typeof data.note !== "string") {
-        return false;
-    }
-
-    if (data.note && data.note.length > 500) {
-        return false;
-    }
-
-    if (data.date && !(data.date instanceof Date)) {
-        return false;
-    }
-
+    if (!isValidAmount(data.amount)) return false;
+    if (!Object.values(TransactionType).includes(data.type as TransactionType)) return false;
+    if (!isNonEmptyString(data.userId)) return false;
+    if (!isNonEmptyString(data.category)) return false;
+    if (!isNonEmptyString(data.profileId)) return false;
+    if (!isValidNote(data.note)) return false;
+    if (data.date !== undefined && !isValidDate(data.date)) return false;
     return true;
 };
 
+// Every field is optional on update, but any field that is present must be valid.
+// (Checking with truthiness let amount 0 and invalid dates through.)
 const validateUpdateTransactionData = (data: Partial<ITransactionModel>): boolean => {
-    if (data.amount) {
-        if (typeof data.amount !== "number" || data.amount <= 0) {
-            return false;
-        }
-    }
-
-    if (data.type) {
-        if (!Object.values(TransactionType).includes(data.type as TransactionType)) {
-            return false;
-        }
-    }
-
-    if (data.note) {
-        if (typeof data.note !== "string") {
-            return false;
-        }
-
-        if (data.note.length > 500) {
-            return false;
-        }
-    }
-
-    if (data.category) {
-        if (typeof data.category !== "string" || data.category.trim().length === 0) {
-            return false;
-        }
-    }
-
-    if (data.date) {
-        if (!(data.date instanceof Date)) {
-            return false;
-        }
-    }
-
+    if (data.amount !== undefined && !isValidAmount(data.amount)) return false;
+    if (data.type !== undefined && !Object.values(TransactionType).includes(data.type as TransactionType)) return false;
+    if (!isValidNote(data.note)) return false;
+    if (data.category !== undefined && !isNonEmptyString(data.category)) return false;
+    if (data.date !== undefined && !isValidDate(data.date)) return false;
     return true;
 };
 

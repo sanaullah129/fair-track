@@ -55,9 +55,9 @@ const TransactionSchema = new mongoose.Schema<ITransactionModel>(
 
 // Indexes for better query performance
 TransactionSchema.index({ userId: 1, date: -1 });
-TransactionSchema.index({ categoryId: 1 });
+TransactionSchema.index({ userId: 1, category: 1 });
 TransactionSchema.index({ type: 1 });
-TransactionSchema.index({ profileId: 1 });
+TransactionSchema.index({ profileId: 1, date: -1 });
 
 const TransactionModel: Model<ITransactionModel> =
   mongoose.model<ITransactionModel>("Transaction", TransactionSchema);

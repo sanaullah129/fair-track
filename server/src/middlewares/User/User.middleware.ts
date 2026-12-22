@@ -1,11 +1,18 @@
-import { Request, Response } from "express";
-import { IUserModel, UserType } from "../../models/IModels";
+import { Request, Response, CookieOptions } from "express";
+import { UserType } from "../../models/IModels";
 import UserController from "../../controllers/User/User.controller";
 import logger from "../../configs/loggerConfig";
 import { validateSignUpData, validateLoginData } from "./validations";
-import { generateToken } from "../../helpers/jwt";
+import { decodeToken } from "../../helpers/jwt";
+import { isDuplicateKeyError } from "../../helpers/ownership";
 
 const userController = new UserController();
+
+const baseCookieOptions: CookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+};
 
 class UserMiddleware {
 
@@ -15,34 +22,32 @@ class UserMiddleware {
     ): Promise<void> {
         try {
             logger.info("Sign-up request received");
-            const { username, email, password, type } =
-                req.body as Partial<IUserModel>;
 
             if (!validateSignUpData(req.body)) {
-                logger.warn({ username, email }, "Invalid sign-up data");
+                logger.warn("Invalid sign-up data");
                 res.status(400).json({ message: "Invalid sign-up data" });
                 return;
             }
 
-            const isUserExists = await userController.getUser(
-                username!,
-                email!
-            );
+            // Normalise the same way the schema does (trim + lowercase email) so the
+            // existence check matches what is stored.
+            const username = (req.body.username as string).trim();
+            const email = (req.body.email as string).trim().toLowerCase();
+            const password = req.body.password as string;
+
+            const isUserExists = await userController.getUser(username, email);
             if (isUserExists) {
-                logger.warn(
-                    { username, email },
-                    "User already exists"
-                );
+                logger.warn({ username, email }, "User already exists");
                 res.status(409).json({ message: "User already exists" });
                 return;
             }
 
-            // Create new user
+            // Never trust a client-supplied role: self sign-up always creates a normal user.
             const newUser = await userController.signUpUser({
                 username,
                 email,
                 password,
-                type: type || UserType.USER,
+                type: UserType.USER,
             });
 
             logger.info({ userId: (newUser as any)._id }, "User signed up successfully");
@@ -51,6 +56,10 @@ class UserMiddleware {
                 user: newUser,
             });
         } catch (error: any) {
+            if (isDuplicateKeyError(error)) {
+                res.status(409).json({ message: "User already exists" });
+                return;
+            }
             logger.error(
                 { error: error.message },
                 "Error in sign-up middleware"
@@ -80,16 +89,14 @@ class UserMiddleware {
                 return;
             }
 
-            const result = await userController.loginUser(usernameOrEmail, password, rememberMe);
+            const result = await userController.loginUser(usernameOrEmail.trim(), password, rememberMe);
 
             logger.info({ userId: (result.user as any)._id }, "User logged in successfully");
-            // Set the JWT token in an HTTP-only cookie
-            res.cookie("token", result.token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-            });
+
+            // Keep the cookie lifetime in step with the token's own expiry.
+            const exp = decodeToken(result.token) as { exp?: number } | null;
+            const maxAge = exp?.exp ? Math.max(0, exp.exp * 1000 - Date.now()) : undefined;
+            res.cookie("token", result.token, { ...baseCookieOptions, maxAge });
 
             res.status(200).json({
                 message: "Login successful",
@@ -101,7 +108,7 @@ class UserMiddleware {
                 { error: error.message },
                 "Error in login middleware"
             );
-            
+
             if (error.message === "Invalid credentials") {
                 res.status(401).json({
                     message: "Invalid credentials",
@@ -113,6 +120,15 @@ class UserMiddleware {
                 });
             }
         }
+    }
+
+    public async logout(
+        req: Request,
+        res: Response,
+    ): Promise<void> {
+        // The token cookie is httpOnly, so only the server can remove it.
+        res.clearCookie("token", baseCookieOptions);
+        res.status(200).json({ message: "Logged out" });
     }
 }
 

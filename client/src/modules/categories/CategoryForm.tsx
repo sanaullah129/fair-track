@@ -1,5 +1,5 @@
 import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button } from "@mui/material";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { CategoryResponse } from "../../types/api";
 
 interface CategoryFormProps {
@@ -10,27 +10,18 @@ interface CategoryFormProps {
   editingCategory?: CategoryResponse | null;
 }
 
-const CategoryForm = ({
+const CategoryFormContent = ({
   open,
   onClose,
   onSubmit,
   isLoading = false,
   editingCategory,
 }: CategoryFormProps) => {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  // Initial values come from props; the wrapper below remounts this component whenever the
+  // dialog opens or the edited category changes, so no effect is needed to reset them.
+  const [name, setName] = useState(editingCategory?.name ?? "");
+  const [description, setDescription] = useState(editingCategory?.description ?? "");
   const [errors, setErrors] = useState<{ name?: string }>({});
-
-  useEffect(() => {
-    if (editingCategory) {
-      setName(editingCategory.name);
-      setDescription(editingCategory.description || "");
-    } else {
-      setName("");
-      setDescription("");
-    }
-    setErrors({});
-  }, [editingCategory, open]);
 
   const handleSubmit = () => {
     // Validation
@@ -41,7 +32,8 @@ const CategoryForm = ({
 
     onSubmit({
       name: name.trim(),
-      description: description.trim() || undefined,
+      // Send an empty string (not undefined) so clearing the description is saved.
+      description: description.trim(),
     });
   };
 
@@ -98,5 +90,9 @@ const CategoryForm = ({
     </Dialog>
   );
 };
+
+const CategoryForm = (props: CategoryFormProps) => (
+  <CategoryFormContent key={`${props.open}-${props.editingCategory?._id ?? "new"}`} {...props} />
+);
 
 export default CategoryForm;

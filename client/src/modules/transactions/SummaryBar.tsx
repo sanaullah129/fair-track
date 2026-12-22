@@ -1,18 +1,10 @@
 import { Box, Typography } from "@mui/material";
-import type { TransactionResponse } from "../../types/api";
-import { formatCurrency, isCredit } from "./helpers/helperFunc";
+import type { TransactionTotals } from "../../types/api";
+import { formatCurrency } from "./helpers/helperFunc";
 
-const SummaryBar = ({
-  transactions,
-}: {
-  transactions: TransactionResponse[];
-}) => {
-  const credit = transactions
-    .filter((t) => isCredit(t.type))
-    .reduce((s, t) => s + t.amount, 0);
-  const debit = transactions
-    .filter((t) => !isCredit(t.type))
-    .reduce((s, t) => s + t.amount, 0);
+/** Credit/debit/net for every transaction matching the current search (all pages). */
+const SummaryBar = ({ totals }: { totals: TransactionTotals }) => {
+  const { credit, debit } = totals;
   const net = credit - debit;
 
   return (

@@ -14,13 +14,14 @@ import {
   Alert,
   Autocomplete,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { SelectChangeEvent } from "@mui/material";
 import { useCreateTransaction, useUpdateTransaction } from "../../hooks/useTransactions";
 import { useCategories } from "../../hooks/useCategories";
 import useAuthStore from "../../stores/useAuthStore";
 import type { TransactionRequest, TransactionResponse } from "../../types/api";
 import { TransactionType } from "../../types/api";
+import { getErrorMessage } from "../../api/client";
 
 interface TransactionFormProps {
   open: boolean;
@@ -61,7 +62,7 @@ const getInitialFormData = (transaction?: TransactionResponse | null) => {
   } as Partial<TransactionRequest>;
 };
 
-const TransactionForm = ({
+const TransactionFormContent = ({
   open,
   onClose,
   profileId,
@@ -75,14 +76,10 @@ const TransactionForm = ({
   const { updateTransaction, isLoading: isUpdating } = useUpdateTransaction(profileId || transaction?.profileId);
   const { data: categories = [] } = useCategories();
 
-  const [formData, setFormData] = useState<Partial<TransactionRequest>>(getInitialFormData(transaction));
+  // Reset happens by remounting (see TransactionForm below), so initial state is enough.
+  const [formData, setFormData] = useState<Partial<TransactionRequest>>(() => getInitialFormData(transaction));
   const [error, setError] = useState<string | null>(null);
   const categoryOptions = categories.map((cat) => cat.name);
-
-  useEffect(() => {
-    setFormData(getInitialFormData(transaction));
-    setError(null);
-  }, [transaction, open]);
 
   const handleTextChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -148,7 +145,7 @@ const TransactionForm = ({
 
     const requestData: Partial<TransactionRequest> = {
       amount: Number(formData.amount),
-      type: formData.type as any,
+      type: formData.type,
       category: formData.category.trim(),
       note: formData.note,
       date: dateValue,
@@ -163,8 +160,8 @@ const TransactionForm = ({
             onSuccess?.();
             onClose();
           },
-          onError: (err: any) => {
-            const message = err?.message || "Failed to update transaction";
+          onError: (err) => {
+            const message = getErrorMessage(err, "Failed to update transaction");
             setError(message);
             onError?.(message);
           },
@@ -175,7 +172,7 @@ const TransactionForm = ({
 
     const request: TransactionRequest = {
       amount: Number(formData.amount),
-      type: formData.type as any,
+      type: formData.type,
       userId: user.id,
       profileId,
       category: formData.category.trim(),
@@ -189,8 +186,8 @@ const TransactionForm = ({
         onSuccess?.();
         onClose();
       },
-      onError: (err: any) => {
-        const message = err?.message || "Failed to create transaction";
+      onError: (err) => {
+        const message = getErrorMessage(err, "Failed to create transaction");
         setError(message);
         onError?.(message);
       },
@@ -308,5 +305,10 @@ const TransactionForm = ({
     </Dialog>
   );
 };
+
+/** Remounts the form whenever the dialog opens or a different transaction is edited. */
+const TransactionForm = (props: TransactionFormProps) => (
+  <TransactionFormContent key={`${props.open}-${props.transaction?._id ?? "new"}`} {...props} />
+);
 
 export default TransactionForm;

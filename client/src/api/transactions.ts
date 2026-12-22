@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { TransactionRequest, TransactionResponse } from "../types/api";
+import type { TransactionPage, TransactionRequest, TransactionResponse } from "../types/api";
 
 export const transactionApi = {
   create: async (data: TransactionRequest): Promise<TransactionResponse> => {
@@ -24,19 +24,14 @@ export const transactionApi = {
     page: number = 1,
     limit: number = 10,
     search?: string
-  ): Promise<{
-    transactions: TransactionResponse[];
-    pagination: { page: number; limit: number; total: number; pages: number };
-  }> => {
-    const response = await apiClient.get<{
-      message: string;
-      transactions: TransactionResponse[];
-      pagination: { page: number; limit: number; total: number; pages: number };
-    }>(`/transaction/user/${userId}/${profileId}`, {
-      params: { page, limit, ...(search ? { search } : {}) },
-    });
+  ): Promise<TransactionPage> => {
+    const response = await apiClient.get<{ message: string } & TransactionPage>(
+      `/transaction/user/${userId}/${profileId}`,
+      { params: { page, limit, ...(search ? { search } : {}) } }
+    );
     return {
       transactions: response.transactions || [],
+      totals: response.totals ?? { credit: 0, debit: 0 },
       pagination: response.pagination,
     };
   },
@@ -47,10 +42,7 @@ export const transactionApi = {
     page: number = 1,
     limit: number = 10,
     search?: string
-  ): Promise<{
-    transactions: TransactionResponse[];
-    pagination: { page: number; limit: number; total: number; pages: number };
-  }> => {
+  ): Promise<TransactionPage> => {
     return transactionApi.getByUser(userId, profileId, page, limit, search);
   },
 

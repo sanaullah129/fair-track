@@ -32,7 +32,7 @@ export const useCreateProfile = () => {
       // Invalidate profiles list query
       queryClient.invalidateQueries({ queryKey: ["profiles", user?.id] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Create profile error:", error);
     },
   });
@@ -50,7 +50,7 @@ export const useUpdateProfile = () => {
       queryClient.invalidateQueries({ queryKey: ["profile", data._id] });
       queryClient.invalidateQueries({ queryKey: ["profiles", user?.id] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Update profile error:", error);
     },
   });
@@ -66,7 +66,7 @@ export const useDeleteProfile = () => {
       // Invalidate profiles list query
       queryClient.invalidateQueries({ queryKey: ["profiles", user?.id] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Delete profile error:", error);
     },
   });

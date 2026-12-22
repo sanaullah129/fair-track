@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { getErrorMessage } from "../../api/client";
 import { Box, Typography, Button, Alert, Snackbar } from "@mui/material";
 import { Add as AddIcon } from "@mui/icons-material";
 import {
@@ -63,10 +64,10 @@ const Categories = () => {
         });
       }
       handleCloseForm();
-    } catch (err: any) {
+    } catch (err) {
       setSnackbar({
         open: true,
-        message: err?.message || "An error occurred",
+        message: getErrorMessage(err, "An error occurred"),
         severity: "error",
       });
     }
@@ -81,10 +82,10 @@ const Categories = () => {
           message: "Category deleted successfully!",
           severity: "success",
         });
-      } catch (err: any) {
+      } catch (err) {
         setSnackbar({
           open: true,
-          message: err?.message || "Failed to delete category",
+          message: getErrorMessage(err, "Failed to delete category"),
           severity: "error",
         });
       }

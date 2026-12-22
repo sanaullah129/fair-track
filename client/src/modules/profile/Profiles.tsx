@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getErrorMessage } from "../../api/client";
 import { Box, Typography, Button, Alert, Snackbar } from "@mui/material";
 import { Add as AddIcon } from "@mui/icons-material";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -78,10 +79,10 @@ const Profiles = () => {
         });
       }
       handleCloseForm();
-    } catch (err: any) {
+    } catch (err) {
       setSnackbar({
         open: true,
-        message: err?.message || "An error occurred",
+        message: getErrorMessage(err, "An error occurred"),
         severity: "error",
       });
     }
@@ -105,10 +106,10 @@ const Profiles = () => {
           : "Profile deactivated successfully!",
         severity: "success",
       });
-    } catch (err: any) {
+    } catch (err) {
       setSnackbar({
         open: true,
-        message: err?.message || "Failed to update profile status",
+        message: getErrorMessage(err, "Failed to update profile status"),
         severity: "error",
       });
     } finally {
@@ -129,10 +130,10 @@ const Profiles = () => {
         message: "Profile deleted successfully!",
         severity: "success",
       });
-    } catch (err: any) {
+    } catch (err) {
       setSnackbar({
         open: true,
-        message: err?.message || "Failed to delete profile",
+        message: getErrorMessage(err, "Failed to delete profile"),
         severity: "error",
       });
     }

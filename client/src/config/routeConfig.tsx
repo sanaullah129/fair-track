@@ -1,8 +1,8 @@
 import React from "react";
 
-type LazyComponent = React.LazyExoticComponent<React.ComponentType<any>>;
+type LazyComponent = React.LazyExoticComponent<React.ComponentType>;
 
-interface RouteConfig {
+export interface RouteConfig {
   path: string;
   component: LazyComponent;
   children?: RouteConfig[];

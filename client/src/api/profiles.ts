@@ -1,9 +1,13 @@
 import { apiClient } from "./client";
 import type { ProfileModel } from "../types/api";
 
+// The server wraps single resources as { message, profile }; unwrap here so hooks get the model.
+type ProfileEnvelope = { message: string; profile: ProfileModel };
+
 export const profileApi = {
-  create: async (data: Partial<ProfileModel>) => {
-    return apiClient.post<ProfileModel>(`/profile`, data);
+  create: async (data: Partial<ProfileModel>): Promise<ProfileModel> => {
+    const response = await apiClient.post<ProfileEnvelope>(`/profile`, data);
+    return response.profile;
   },
 
   getByUser: async (userId: string, fetchActive?: boolean) => {
@@ -14,12 +18,14 @@ export const profileApi = {
     return response.profiles;
   },
 
-  getById: async (id: string) => {
-    return apiClient.get<ProfileModel>(`/profile/${id}`);
+  getById: async (id: string): Promise<ProfileModel> => {
+    const response = await apiClient.get<ProfileEnvelope>(`/profile/${id}`);
+    return response.profile;
   },
 
-  update: async (id: string, data: Partial<ProfileModel>) => {
-    return apiClient.put<ProfileModel>(`/profile/${id}`, data);
+  update: async (id: string, data: Partial<ProfileModel>): Promise<ProfileModel> => {
+    const response = await apiClient.put<ProfileEnvelope>(`/profile/${id}`, data);
+    return response.profile;
   },
 
   delete: async (id: string) => {

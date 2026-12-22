@@ -22,7 +22,7 @@ const ProfileList = ({
   isTogglingActive = new Set(),
 }: ProfileListProps) => {
   if (isLoading) return <CircularProgress />;
-  if (error) return <Alert severity="error">{(error as any)?.message || "Failed to load profiles"}</Alert>;
+  if (error) return <Alert severity="error">{error.message || "Failed to load profiles"}</Alert>;
 
   return (
     <Box>

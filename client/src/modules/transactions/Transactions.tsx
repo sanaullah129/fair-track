@@ -26,6 +26,7 @@ const Transactions = () => {
   const [tabValue, setTabValue] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
@@ -33,18 +34,22 @@ const Transactions = () => {
   }>({ open: false, message: "", severity: "success" });
   const navigate = useNavigate();
 
+  // Query the server only once typing pauses, not on every keystroke.
   useEffect(() => {
-    if (error) {
-      setSnackbar({
-        open: true,
-        message: "Failed to load profiles",
-        severity: "error",
-      });
-    }
-  }, [error]);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   if (isLoading) {
     return <Shimmer lines={5} shape="text" />;
+  }
+
+  if (error) {
+    return (
+      <Box sx={{ maxWidth: { xs: "95%", sm: 800 }, mx: "auto", mt: { xs: 2, sm: 4 }, px: { xs: 1, sm: 0 } }}>
+        <Alert severity="error">Failed to load profiles</Alert>
+      </Box>
+    );
   }
 
   if (!profiles || profiles.length === 0) {
@@ -86,13 +91,14 @@ const Transactions = () => {
   };
 
   const handleOverallSummaryClick = () => {
-    const currentProfile = profiles[tabValue];
     if (currentProfile) {
       navigate(`/overall-summary/${currentProfile._id}`);
     }
   };
 
-  const currentProfile = profiles[tabValue];
+  // Keep the selected tab valid when the profile list shrinks (e.g. a profile is deactivated).
+  const activeTab = tabValue < profiles.length ? tabValue : 0;
+  const currentProfile = profiles[activeTab];
 
   return (
     <Box sx={{ maxWidth: { xs: "95%", sm: 800 }, mx: "auto", mt: { xs: 2, sm: 4 }, mb: { xs: 12, sm: 4 }, px: { xs: 1, sm: 0 } }}>
@@ -128,7 +134,7 @@ const Transactions = () => {
 
       <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
         <Tabs
-          value={tabValue}
+          value={activeTab}
           onChange={handleChange}
           aria-label="profile tabs"
         >
@@ -167,9 +173,9 @@ const Transactions = () => {
 
       {currentProfile && (
         <TransactionList
-          key={`${currentProfile._id}-${search}`}
+          key={`${currentProfile._id}-${debouncedSearch}`}
           profileId={currentProfile._id}
-          search={search}
+          search={debouncedSearch}
         />
       )}
 

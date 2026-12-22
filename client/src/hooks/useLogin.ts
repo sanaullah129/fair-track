@@ -21,7 +21,7 @@ export const useLogin = () => {
       // Invalidate relevant queries
       queryClient.invalidateQueries({ queryKey: ["auth"] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Login error:", error);
     },
   });

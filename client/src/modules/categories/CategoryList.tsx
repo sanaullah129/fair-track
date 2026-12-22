@@ -28,7 +28,7 @@ const CategoryList = ({
   if (error) {
     return (
       <Alert severity="error">
-        {(error as any)?.message || "Failed to load categories"}
+        {error.message || "Failed to load categories"}
       </Alert>
     );
   }

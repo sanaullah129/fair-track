@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { transactionApi } from "../api/transactions";
-import type { TransactionResponse, TransactionRequest } from "../types/api";
+import type { TransactionResponse, TransactionRequest, TransactionTotals } from "../types/api";
 import useAuthStore from "../stores/useAuthStore";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 interface PaginationState {
   page: number;
@@ -12,42 +11,36 @@ interface PaginationState {
   pages: number;
 }
 
+const DEFAULT_LIMIT = 10;
+const EMPTY_TOTALS: TransactionTotals = { credit: 0, debit: 0 };
+
+/**
+ * One page of a profile's transactions plus credit/debit totals across every page.
+ * Only `page` is local state; everything else is derived from the server response.
+ */
 export const useTransactionsByProfile = (profileId?: string, initialPage: number = 1, search = "") => {
   const { user } = useAuthStore();
-  const [pagination, setPagination] = useState<PaginationState>({
-    page: initialPage,
-    limit: 10,
-    total: 0,
-    pages: 0,
-  });
+  const [page, setPage] = useState(initialPage);
+  const limit = DEFAULT_LIMIT;
 
   const query = useQuery({
-    queryKey: ["transactions", user?.id, profileId, pagination.page, pagination.limit, search],
-    queryFn: () =>
-      profileId && user?.id
-        ? transactionApi.getByProfile(user.id, profileId, pagination.page, pagination.limit, search)
-        : Promise.resolve({
-            transactions: [],
-            pagination: { page: 1, limit: 10, total: 0, pages: 0 },
-          }),
+    queryKey: ["transactions", user?.id, profileId, page, limit, search],
+    queryFn: () => transactionApi.getByProfile(user!.id, profileId!, page, limit, search),
     enabled: !!user?.id && !!profileId,
+    // Keep showing the current page while the next one loads, instead of a skeleton.
+    placeholderData: keepPreviousData,
     gcTime: 0,
   });
 
-  // Update pagination state when data changes
-  useEffect(() => {
-    if (query.data && query.data.pagination) {
-      setPagination(query.data.pagination);
-    }
-  }, [query.data?.pagination?.page, query.data?.pagination?.limit, query.data?.pagination?.total, query.data?.pagination?.pages]);
+  const pagination: PaginationState = query.data?.pagination ?? { page, limit, total: 0, pages: 0 };
 
   return {
     data: query.data?.transactions || [],
+    totals: query.data?.totals ?? EMPTY_TOTALS,
     pagination,
     isLoading: query.isLoading,
     error: query.error,
-    setPage: (page: number) => setPagination((prev) => ({ ...prev, page })),
-    setLimit: (limit: number) => setPagination((prev) => ({ ...prev, page: 1, limit })),
+    setPage,
   };
 };
 
@@ -65,10 +58,13 @@ export const useCreateTransaction = () => {
 
   return useMutation({
     mutationFn: (data: TransactionRequest) => transactionApi.create(data),
-    onSuccess: () => {
+    onSuccess: (data: TransactionResponse) => {
       queryClient.invalidateQueries({ queryKey: ["transactions", user?.id] });
+      if (data?.profileId) {
+        queryClient.invalidateQueries({ queryKey: ["summary", data.profileId] });
+      }
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Create transaction error:", error);
     },
   });
@@ -89,7 +85,7 @@ export const useUpdateTransaction = (profileId?: string) => {
         queryClient.invalidateQueries({ queryKey: ["summary", summaryProfileId] });
       }
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Update transaction error:", error);
     },
   });
@@ -113,7 +109,7 @@ export const useDeleteTransaction = (profileId?: string) => {
         queryClient.invalidateQueries({ queryKey: ["summary", profileId] });
       }
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Delete transaction error:", error);
     },
   });

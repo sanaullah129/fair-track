@@ -1,5 +1,5 @@
 import { Box, Typography } from "@mui/material";
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router";
 import { useProfilesByUser } from "../../hooks/useProfiles";
 import { useTransactionsByProfile } from "../../hooks/useTransactions";
@@ -35,13 +35,6 @@ const Summary = () => {
     }
     return "";
   }, [urlProfileId, selectedProfileId, profiles]);
-
-  // Update selectedProfileId when URL changes
-  React.useEffect(() => {
-    if (urlProfileId && urlProfileId !== selectedProfileId) {
-      setSelectedProfileId(urlProfileId);
-    }
-  }, [urlProfileId, selectedProfileId]);
 
   // Fetch data using activeProfileId
   const { data: transactions = [], isLoading: transactionsLoading, error: transactionsError } =

@@ -21,6 +21,15 @@ export interface AuthResponse {
   token: string;
 }
 
+export interface SignUpResponse {
+  message: string;
+  user: {
+    _id: string;
+    username: string;
+    email: string;
+  };
+}
+
 export interface CategoryRequest {
   name: string;
   description?: string;
@@ -37,7 +46,7 @@ export interface CategoryResponse {
   updatedAt: string;
 }
 
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   message?: string;
@@ -82,6 +91,18 @@ export interface TransactionResponse {
   category: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TransactionTotals {
+  credit: number;
+  debit: number;
+}
+
+export interface TransactionPage {
+  transactions: TransactionResponse[];
+  /** Sums across all pages that match the search, not just this page. */
+  totals: TransactionTotals;
+  pagination: { page: number; limit: number; total: number; pages: number };
 }
 
 // New Summary model definition

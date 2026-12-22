@@ -32,7 +32,7 @@ export const useCreateCategory = () => {
       // Invalidate categories list query
       queryClient.invalidateQueries({ queryKey: ["categories", user?.id] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Create category error:", error);
     },
   });
@@ -50,7 +50,7 @@ export const useUpdateCategory = () => {
       queryClient.invalidateQueries({ queryKey: ["category", data._id] });
       queryClient.invalidateQueries({ queryKey: ["categories", user?.id] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Update category error:", error);
     },
   });
@@ -65,7 +65,7 @@ export const useDeleteCategory = () => {
       // Invalidate categories list query
       queryClient.invalidateQueries({ queryKey: ["categories"] });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error("Delete category error:", error);
     },
   });

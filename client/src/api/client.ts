@@ -4,14 +4,14 @@ import useAuthStore from "../stores/useAuthStore";
 export interface ApiError {
   message: string;
   status: number;
-  data?: any;
+  data?: unknown;
 }
 
 export class ApiErrorClass extends Error implements ApiError {
   status: number;
-  data?: any;
+  data?: unknown;
 
-  constructor(message: string, status: number, data?: any) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.status = status;
     this.data = data;
@@ -19,13 +19,27 @@ export class ApiErrorClass extends Error implements ApiError {
   }
 }
 
+/** True when `error` came from the API (has an HTTP status; 0 means network failure). */
+export const isApiError = (error: unknown): error is ApiErrorClass => error instanceof ApiErrorClass;
+
+/** Human-readable message for anything thrown by an API call or mutation. */
+export const getErrorMessage = (error: unknown, fallback = "Something went wrong"): string =>
+  error instanceof Error && error.message ? error.message : fallback;
+
+type QueryParamValue = string | number | boolean | null | undefined;
+
 interface FetchOptions extends RequestInit {
-  params?: Record<string, any>;
+  params?: Record<string, QueryParamValue>;
 }
+
+const messageFrom = (data: unknown): string | undefined =>
+  typeof data === "object" && data !== null && "message" in data && typeof data.message === "string"
+    ? data.message
+    : undefined;
 
 // Note: requests include credentials (cookies) via fetch option `credentials: "include"`
 
-export async function fetchAPI<T = any>(
+export async function fetchAPI<T = unknown>(
   endpoint: string,
   options: FetchOptions = {}
 ): Promise<T> {
@@ -62,7 +76,7 @@ export async function fetchAPI<T = any>(
     });
 
     // Handle response
-    let data: any;
+    let data: unknown;
     const contentType = response.headers.get("content-type");
     if (contentType?.includes("application/json")) {
       data = await response.json();
@@ -71,11 +85,7 @@ export async function fetchAPI<T = any>(
     }
 
     if (!response.ok) {
-      throw new ApiErrorClass(
-        data?.message || `HTTP ${response.status}`,
-        response.status,
-        data
-      );
+      throw new ApiErrorClass(messageFrom(data) || `HTTP ${response.status}`, response.status, data);
     }
 
     return data as T;
@@ -96,31 +106,21 @@ export async function fetchAPI<T = any>(
   }
 }
 
+const withBody = (body: unknown) => (body !== undefined ? JSON.stringify(body) : undefined);
+
 export const apiClient = {
-  get: <T = any>(endpoint: string, options?: FetchOptions) =>
+  get: <T = unknown>(endpoint: string, options?: FetchOptions) =>
     fetchAPI<T>(endpoint, { ...options, method: "GET" }),
 
-  post: <T = any>(endpoint: string, body?: any, options?: FetchOptions) =>
-    fetchAPI<T>(endpoint, {
-      ...options,
-      method: "POST",
-      body: body ? JSON.stringify(body) : undefined,
-    }),
+  post: <T = unknown>(endpoint: string, body?: unknown, options?: FetchOptions) =>
+    fetchAPI<T>(endpoint, { ...options, method: "POST", body: withBody(body) }),
 
-  put: <T = any>(endpoint: string, body?: any, options?: FetchOptions) =>
-    fetchAPI<T>(endpoint, {
-      ...options,
-      method: "PUT",
-      body: body ? JSON.stringify(body) : undefined,
-    }),
+  put: <T = unknown>(endpoint: string, body?: unknown, options?: FetchOptions) =>
+    fetchAPI<T>(endpoint, { ...options, method: "PUT", body: withBody(body) }),
 
-  patch: <T = any>(endpoint: string, body?: any, options?: FetchOptions) =>
-    fetchAPI<T>(endpoint, {
-      ...options,
-      method: "PATCH",
-      body: body ? JSON.stringify(body) : undefined,
-    }),
+  patch: <T = unknown>(endpoint: string, body?: unknown, options?: FetchOptions) =>
+    fetchAPI<T>(endpoint, { ...options, method: "PATCH", body: withBody(body) }),
 
-  delete: <T = any>(endpoint: string, options?: FetchOptions) =>
+  delete: <T = unknown>(endpoint: string, options?: FetchOptions) =>
     fetchAPI<T>(endpoint, { ...options, method: "DELETE" }),
 };

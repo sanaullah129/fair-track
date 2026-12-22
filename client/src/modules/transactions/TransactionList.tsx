@@ -20,6 +20,7 @@ import { useState } from "react";
 import { useTransactionsByProfile, useDeleteTransaction } from "../../hooks/useTransactions";
 import { useCategories } from "../../hooks/useCategories";
 import { formatCurrency } from "./helpers/helperFunc";
+import { getErrorMessage } from "../../api/client";
 import type { TransactionResponse } from "../../types/api";
 import SummaryBar from "./SummaryBar";
 import TransactionRow from "./TransactionRow";
@@ -33,6 +34,7 @@ interface TransactionListProps {
 const TransactionList = ({ profileId, search = "" }: TransactionListProps) => {
   const {
     data: transactions = [],
+    totals,
     pagination,
     isLoading,
     error,
@@ -110,10 +112,10 @@ const TransactionList = ({ profileId, search = "" }: TransactionListProps) => {
         message: "Transaction deleted successfully!",
         severity: "success",
       });
-    } catch (error: any) {
+    } catch (error) {
       setSnackbar({
         open: true,
-        message: error?.message || "Failed to delete transaction",
+        message: getErrorMessage(error, "Failed to delete transaction"),
         severity: "error",
       });
     }
@@ -146,7 +148,7 @@ const TransactionList = ({ profileId, search = "" }: TransactionListProps) => {
 
   return (
     <Box mt={{ xs: 1, sm: 2 }}>
-      <SummaryBar transactions={transactions} />
+      <SummaryBar totals={totals} />
       <Stack divider={<Divider flexItem />} spacing={0}>
         {transactions.map((tx) => (
           <TransactionRow

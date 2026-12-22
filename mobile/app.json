@@ -1,4 +1,33 @@
 {
-  "name": "mobile",
-  "slug": "mobile"
+  "expo": {
+    "name": "Fair Track",
+    "slug": "fair-track",
+    "version": "1.0.0",
+    "scheme": "fairtrack",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fairtrack.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.fairtrack.app"
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
 }
